@@ -1,0 +1,238 @@
+
+local Settings = _G.Settings
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+
+local SPEED = 200
+local OFFSET = 2
+
+local hunting = false
+local huntConnection = nil
+
+function melee()
+    local function GetNil(Name, DebugId)
+	for _, Object in getnilinstances() do
+		if Object.Name == Name and Object:GetDebugId() == DebugId then
+			return Object
+		end
+	end
+end
+    game:GetService("Players").LocalPlayer.Backpack.ServerTraits.Input:FireServer({"m2"},CFrame.new(548.9302978515625, 173.81243896484375, 180.17111206054688, 0.98080122470855713, -0.08827141672372818, 0.17388841509819031, -0, 0.89168840646743774, 0.4526500403881073, -0.19501028954982758, -0.44395971298217773, 0.87456899881362915),GetNil("InputObject", "0_1532497"),false)
+    game:GetService("Players").LocalPlayer.Backpack.ServerTraits.AttemptUpgrade:FireServer(game:GetService("Players").LocalPlayer.PlayerGui.HUD.Bottom.Stats["Phys-Damage"])
+end
+local function FindNPC(name)
+    local liveFolder = workspace:FindFirstChild("Live")
+    if not liveFolder then return end
+
+    for _, model in ipairs(liveFolder:GetChildren()) do
+        -- Remove level suffix before comparing
+        local normalizedName = model.Name
+            :gsub("%s*[Ll][Vv][Ll]%.?%s*%d+%s*$", "")
+            :match("^%s*(.-)%s*$")
+
+        if normalizedName == name then
+            local humanoid = model:FindFirstChildOfClass("Humanoid")
+            local root = model:FindFirstChild("HumanoidRootPart")
+
+            if humanoid and root and humanoid.Health > 0 then
+                return model, humanoid, root
+            end
+        end
+    end
+end
+
+local function HuntNPC(name)
+    local npc, humanoid, target = FindNPC(name)
+
+    if not npc then return end
+
+    local character = player.Character or player.CharacterAdded:Wait()
+    local playerRoot = character:WaitForChild("HumanoidRootPart")
+
+    while hunting and npc.Parent and humanoid.Health > 0 and target.Parent do
+                if humanoid.Health > 0 then melee() end
+        character = player.Character or player.CharacterAdded:Wait()
+        playerRoot = character:WaitForChild("HumanoidRootPart")
+
+        local destination = target.CFrame * CFrame.new(0, 0, OFFSET)
+        local difference = destination.Position - playerRoot.Position
+        local distance = difference.Magnitude
+
+        local dt = RunService.Heartbeat:Wait()
+
+        if distance > 0.05 then
+            local step = math.min(SPEED * dt, distance)
+            local position = playerRoot.Position + difference.Unit * step
+
+            playerRoot.CFrame = CFrame.lookAt(
+                position,
+                Vector3.new(
+                    target.Position.X,
+                    position.Y,
+                    target.Position.Z
+                )
+            )
+        end
+    end
+end
+function StartHunt(name1, name2)
+    if hunting then return end
+
+    hunting = true
+
+    task.spawn(function()
+        local currentTarget = 1
+
+        while hunting do
+            local names = {name1, name2}
+            local name = names[currentTarget]
+
+            local npc = FindNPC(name)
+
+            if npc then
+                HuntNPC(name)
+            else
+                task.wait(0.1)
+            end
+
+            currentTarget = currentTarget == 1 and 2 or 1
+        end
+    end)
+end
+
+function StopHunt()
+    hunting = false
+end
+
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Players = game:GetService("Players")
+
+local player = Players.LocalPlayer
+
+-- Settings
+local speed = 200
+local threshold = 1
+local staying = false
+local currentTween
+local targetCFrame
+
+-- Noclip
+RunService.Stepped:Connect(function()
+    local character = player.Character
+
+    if character then
+        for _, part in ipairs(character:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = false
+            end
+        end
+    end
+end)
+
+local function waitForCharacter()
+    return player.Character or player.CharacterAdded:Wait()
+end
+
+local function tweenToPosition(cf)
+    local char = waitForCharacter()
+    local hrp = char:WaitForChild("HumanoidRootPart")
+
+    local distance = (hrp.Position - cf.Position).Magnitude
+
+    if distance <= threshold then
+        return
+    end
+
+    local duration = distance / speed
+
+    currentTween = TweenService:Create(
+        hrp,
+        TweenInfo.new(
+            duration,
+            Enum.EasingStyle.Linear
+        ),
+        {CFrame = cf}
+    )
+
+    currentTween:Play()
+end
+
+local function stopTween()
+    staying = false
+
+    if currentTween then
+        currentTween:Cancel()
+        currentTween = nil
+    end
+end
+
+local function startTween(cf)
+    stopTween()
+
+    targetCFrame = cf
+    staying = true
+
+    local closeSince = nil
+
+    while staying do
+        local char = waitForCharacter()
+        local hrp = char:WaitForChild("HumanoidRootPart")
+
+        local distance = (hrp.Position - targetCFrame.Position).Magnitude
+
+        if distance <= threshold then
+            if currentTween then
+                currentTween:Cancel()
+                currentTween = nil
+            end
+
+            closeSince = closeSince or os.clock()
+
+            if os.clock() - closeSince >= 3 then
+                return true
+            end
+        else
+            closeSince = nil
+
+            if currentTween then
+                currentTween:Cancel()
+                currentTween = nil
+            end
+
+            tweenToPosition(targetCFrame)
+        end
+
+        RunService.Heartbeat:Wait()
+    end
+
+    return false
+end
+
+
+local hideString = game:GetService("Players").LocalPlayer.Backpack.ServerTraits.HideString
+local function hasQuest(name)
+    return string.find(hideString.Value, '"' .. name .. '"', 1, true) ~= nil
+end
+
+function KillSwitch()
+    hunting = false
+    stopTween()
+
+    if currentTween then
+        currentTween:Cancel()
+        currentTween = nil
+    end
+end
+local UserInputService = game:GetService("UserInputService")
+
+UserInputService.InputBegan:Connect(function(input, processed)
+    if processed then return end
+
+    if input.KeyCode == Enum.KeyCode.K then
+        KillSwitch()
+    end
+end)
+StartHunt(Settings.CHOOSE_NPC, Settings.CHOOSE_NPC2)
