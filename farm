@@ -20,7 +20,6 @@ function melee()
 	end
 end
     game:GetService("Players").LocalPlayer.Backpack.ServerTraits.Input:FireServer({"m2"},CFrame.new(548.9302978515625, 173.81243896484375, 180.17111206054688, 0.98080122470855713, -0.08827141672372818, 0.17388841509819031, -0, 0.89168840646743774, 0.4526500403881073, -0.19501028954982758, -0.44395971298217773, 0.87456899881362915),GetNil("InputObject", "0_1532497"),false)
-    game:GetService("Players").LocalPlayer.Backpack.ServerTraits.AttemptUpgrade:FireServer(game:GetService("Players").LocalPlayer.PlayerGui.HUD.Bottom.Stats["Phys-Damage"])
 end
 local function FindNPC(name)
     local liveFolder = workspace:FindFirstChild("Live")
